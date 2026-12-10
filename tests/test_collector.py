@@ -1,6 +1,11 @@
+import json
+import os
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import Mock, patch
 
+import collector.collect as collect_module
 from collector.collect import inspect_source
 from collector.schema import normalize_record, validate_dataset
 from collector.source_ipowatch import _parse_gmp_history, extract_records
@@ -158,6 +163,41 @@ class CollectorTests(unittest.TestCase):
             {"date": "2026-10-27", "value": 9.0},
             ],
         )
+
+    @patch("collector.collect.requests.get")
+    def test_main_skips_network_pull_when_paused(self, mock_get):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_path = Path(tmpdir)
+            data_dir = tmp_path / "data"
+            data_dir.mkdir()
+            status_file = data_dir / "status.json"
+            status_file.write_text(json.dumps({
+                "state": "failed",
+                "status": "failed",
+                "last_success_at": "2026-11-06T11:17:44+00:00",
+                "lastSuccessUtc": "2026-11-06T11:17:44+00:00",
+            }), encoding="utf-8")
+
+            with (
+                patch.object(collect_module, "DATA_DIR", data_dir),
+                patch.object(collect_module, "HISTORY_DIR", data_dir / "history"),
+                patch.object(collect_module, "STATUS_FILE", status_file),
+                patch.object(collect_module, "IPOS_FILE", data_dir / "ipos.json"),
+                patch.object(collect_module, "INSPECTION_FILE", data_dir / "source-inspection.json"),
+                patch.dict(os.environ, {}, clear=False),
+            ):
+                os.environ.pop("IPO_COLLECTION_ENABLED", None)
+                exit_code = collect_module.main()
+
+            self.assertEqual(exit_code, 0)
+            mock_get.assert_not_called()
+            saved = json.loads(status_file.read_text(encoding="utf-8"))
+            self.assertEqual(saved["state"], "paused")
+            self.assertEqual(saved["status"], "paused")
+            self.assertEqual(saved["next_scheduled_run"], "Paused")
+            self.assertEqual(saved["nextScheduledRunUtc"], "Paused")
+            self.assertEqual(saved["last_success_at"], "2026-11-06T11:17:44+00:00")
+            self.assertIsNone(saved["lastError"])
 
 
 if __name__ == "__main__":

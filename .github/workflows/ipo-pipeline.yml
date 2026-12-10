@@ -1,12 +1,20 @@
 name: IPO Data Pipeline
 
 on:
-  push:
-    branches:
-      - master
-  schedule:
-    - cron: "30 3 * * *"
+  # Paused: IPO Watch no longer allows automated downloads.
+  # Re-enable push/schedule when a permitted source is configured.
+  # push:
+  #   branches:
+  #     - master
+  # schedule:
+  #   - cron: "30 3 * * *"
   workflow_dispatch:
+    inputs:
+      force_run:
+        description: "Force run collection even while paused"
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: write
@@ -40,6 +48,8 @@ jobs:
         run: python -m unittest discover -s tests -v
 
       - name: Run source inspection
+        env:
+          IPO_COLLECTION_ENABLED: ${{ inputs.force_run == true && 'true' || 'false' }}
         run: python -m collector.collect
 
       - name: Commit IPO data and pipeline status

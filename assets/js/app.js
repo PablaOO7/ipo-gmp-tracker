@@ -165,6 +165,7 @@ function renderStatus() {
     success: "Success",
     warning: "Warning",
     failed: "Failed",
+    paused: "Paused",
     running: "Running",
     unknown: "Not connected"
   };
@@ -174,7 +175,7 @@ function renderStatus() {
   $("#lastAttempt").textContent = statusData.checked_at || statusData.lastAttemptUtc || "—";
   $("#lastSuccess").textContent = statusData.last_success_at || statusData.lastSuccessUtc || "—";
   $("#sourceObserved").textContent = statusData.source_observed_at || statusData.sourceObservedAt || (statusData.source_reachable === true ? "Reachable" : statusData.source_reachable === false ? "Unreachable" : "—");
-  $("#nextRun").textContent = statusData.next_scheduled_run_utc || statusData.nextScheduledRunUtc || "Daily, 09:00 IST";
+  $("#nextRun").textContent = statusData.next_scheduled_run_utc || statusData.nextScheduledRunUtc || statusData.next_scheduled_run || "Daily, 09:00 IST";
 }
 function renderAll() { $("#stats").innerHTML = statsMarkup(); renderCards(); renderTables(); renderStatus(); }
 

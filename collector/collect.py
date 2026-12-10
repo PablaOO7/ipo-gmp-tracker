@@ -21,6 +21,8 @@ INSPECTION_FILE = DATA_DIR / "source-inspection.json"
 HISTORY_DIR = DATA_DIR / "history"
 USER_AGENT = "PersonalIPOResearchTracker/1.0 (source attribution enabled)"
 TIMEOUT_SECONDS = 20
+COLLECTION_PAUSED = True
+PAUSED_MESSAGE = "Collection is paused because IPO Watch no longer allows automated downloads."
 DEFAULT_IPOS_PAYLOAD = {
     "source": SOURCE_URL,
     "updated_at": None,
@@ -47,6 +49,13 @@ DEFAULT_STATUS_PAYLOAD = {
 
 def now_utc() -> str:
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+
+
+def is_collection_paused() -> bool:
+    """Return True unless automated collection is explicitly enabled."""
+    if not COLLECTION_PAUSED:
+        return False
+    return os.environ.get("IPO_COLLECTION_ENABLED", "").strip().lower() not in {"1", "true", "yes"}
 
 
 def read_json(path: Path, fallback):
@@ -103,6 +112,20 @@ def main() -> int:
     status["source"] = SOURCE_URL
     status["checked_at"] = now_utc()
     status["next_scheduled_run"] = status.get("next_scheduled_run") or "Daily, 09:00 IST"
+
+    if is_collection_paused():
+        status["state"] = "paused"
+        status["status"] = "paused"
+        status["message"] = PAUSED_MESSAGE
+        status["source_reachable"] = None
+        status["lastError"] = None
+        status["lastAttemptUtc"] = status["checked_at"]
+        status["last_success_at"] = status.get("last_success_at")
+        status["lastSuccessUtc"] = status.get("lastSuccessUtc") or status.get("last_success_at")
+        status["next_scheduled_run"] = "Paused"
+        status["nextScheduledRunUtc"] = "Paused"
+        atomic_write_json(STATUS_FILE, status)
+        return 0
 
     current_dataset = read_json(IPOS_FILE, DEFAULT_IPOS_PAYLOAD)
     if not isinstance(current_dataset, dict):
